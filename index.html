@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>加拿大留學存錢計畫</title>
+<style>
+body{font-family:system-ui,"Noto Sans TC",sans-serif;max-width:900px;margin:auto;padding:16px;line-height:1.6;color:#1d2433;background:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+label{display:block;font-size:14px}input{width:100%;box-sizing:border-box;padding:7px;font-size:16px}
+.big{background:#eef4ff;border-radius:10px;padding:14px;margin:16px 0}.big b{font-size:28px}
+table{border-collapse:collapse;width:100%;font-size:14px}td,th{border:1px solid #ccd3df;padding:6px;text-align:right}
+.scroll{overflow-x:auto}#err{color:#b00020}
+</style>
+</head>
+<body>
+<h1>加拿大留學存錢計畫</h1>
+<p>考慮學費上漲、生活費通膨與匯率變動，算出每個月要存多少台幣。<br><small>預設為加拿大大學部公開資料（見頁尾來源）；出發年數、存款、報酬率與匯率變動為假設值。金額外幣為加幣。</small></p>
+<h2>輸入條件</h2>
+<div class="grid" id="form"></div>
+<p id="err"></p>
+<div id="out">
+<div class="big">每月需存（台幣）<br><b id="pmt"></b></div>
+<p>出發時需準備：<span id="target"></span> 元<br>現有存款到出發時：<span id="fv"></span> 元<br>資金缺口：<span id="gap"></span> 元<br><b>照你每月能存的金額，出發時還差：<span id="short"></span> 元</b></p>
+<h2>方案比較：換省份</h2><p><small>只替換學費，其他條件同上。不含魁北克（財力要求不同）。</small></p><div class="scroll"><table id="prov"></table></div>
+<h2>方案比較：延後出發</h2><div class="scroll"><table id="delay"></table></div>
+<h2>逐年費用</h2><div class="scroll"><table id="years"></table></div>
+<h2>匯率情境比較</h2><div class="scroll"><table id="scen"></table></div>
+</div>
+<h2>計算說明</h2>
+<ol>
+<li>第 k 年外幣費用（k 從 0 起）＝ 學費 ×(1＋學費漲幅)^(n＋k) ＋ 生活費 ×(1＋通膨率)^(n＋k)，n 為幾年後出發。</li>
+<li>獎學金與打工收入每年固定（加幣），從第 k 年費用扣除，最低為 0。</li>
+<li>第 k 年台幣費用＝外幣費用 × 目前匯率 ×(1＋匯率年變動)^(n＋k)。</li>
+<li>出發時需準備金額＝ Σ 第 k 年台幣費用 ÷(1＋i)^(12k)，i＝年報酬率÷12。</li>
+<li>現有存款終值＝現有存款 ×(1＋i)^(12n)。</li>
+<li>每月需存＝缺口 × i ÷ ((1＋i)^(12n) − 1)；缺口＝max(0, 需準備金額 − 存款終值)。</li>
+<li>照目前存法還差＝max(0, 缺口 − 每月能存 × ((1＋i)^(12n) − 1) ÷ i)。</li>
+</ol>
+<p><b>假設與限制：</b>每年費用於學年初支付；每月月底存款；報酬率與各項漲幅固定不變；留學期間尚未支付的錢仍以台幣依相同報酬率成長；獎學金與打工收入為使用者自行假設（打工須符合學簽規定，不保證有收入）；未計稅與換匯手續費。實際匯率與報酬會波動。</p>
+<h2>資料來源（查詢日 2026-12-08）</h2>
+<ul>
+<li>學費：加拿大統計局 2026/27 國際大學部平均 42,062 加幣（初步值，年增 4.0%）</li>
+<li>生活費：加拿大移民部（IRCC）學簽財力要求 23,448 加幣（魁北克以外、單人、2026-09-01 起）。這是最低門檻，實際花費可能更高。</li>
+<li>匯率：臺灣銀行 2026-12-08 11:11 加幣即期賣出 23.23</li>
+<li>通膨：加拿大統計局 2026 年 10 月 CPI 年增 3.1%</li>
+<li>各省學費：加拿大統計局 2026/27 數字，轉引自 wealthnorth.ca</li>
+</ul>
+<p>未含雜費、保險與往返機票。</p>
+<script>
+const F=[["tuition","每年學費（加幣，今日價格）",42062],["living","每年生活費（加幣，今日價格）",23448],["n","幾年後出發（1–20 整數）",3],["D","留學年數（1–4 整數）",4],["g","學費年漲幅 %",4],["inf","生活費通膨率 %",3.1],["fx","目前匯率（1 加幣＝幾台幣）",23.23],["d","匯率年變動 %（正值＝台幣貶值）",0],["save","現有存款（台幣）",200000],["r","存款／投資年報酬率 %",4],["sch","每年獎學金（加幣）",0],["work","每年打工收入（加幣）",0],["m","每月實際能存（台幣）",30000]];
+const $=id=>document.getElementById(id);
+$("form").innerHTML=F.map(([k,t,v])=>`<label>${t}<input type="number" step="any" id="${k}" value="${v}"></label>`).join("");
+const money=x=>Math.round(x).toLocaleString("en-US");
+const PROV=[["安大略",50088],["卑詩",40314],["亞伯達",36369],["薩斯喀徹溫",33496],["新斯科細亞",31057],["曼尼托巴",23160],["愛德華王子島",22067],["紐賓士域",20029],["紐芬蘭與拉布拉多",18911]];
+function calc(p){
+  const i=p.r/1200,N=12*p.n,years=[];let target=0;
+  for(let k=0;k<p.D;k++){
+    const cost=Math.max(0,p.tuition*(1+p.g/100)**(p.n+k)+p.living*(1+p.inf/100)**(p.n+k)-p.sch-p.work);
+    const rate=p.fx*(1+p.d/100)**(p.n+k),twd=cost*rate,pv=twd/(1+i)**(12*k);
+    target+=pv;years.push({cost,rate,twd,pv});
+  }
+  const fv=p.save*(1+i)**N,gap=Math.max(0,target-fv);
+  const pmt=i===0?gap/N:gap*i/((1+i)**N-1);
+  const saved=i===0?p.m*N:p.m*((1+i)**N-1)/i,short=Math.max(0,gap-saved);
+  return{years,target,fv,gap,pmt,short};
+}
+function render(){
+  const p={};F.forEach(([k])=>p[k]=$(k).value===""?NaN:Number($(k).value));
+  const ok=Object.values(p).every(Number.isFinite)&&Number.isInteger(p.n)&&p.n>=1&&p.n<=20&&Number.isInteger(p.D)&&p.D>=1&&p.D<=4&&p.fx>0&&p.tuition>=0&&p.living>=0&&p.save>=0&&p.r>=0&&p.g>-100&&p.inf>-100&&p.d>-98&&p.sch>=0&&p.work>=0&&p.m>=0;
+  $("err").textContent=ok?"":"請檢查輸入：欄位不可空白，年數須為範圍內整數，金額與報酬率不可為負。";
+  $("out").hidden=!ok;if(!ok)return;
+  const a=calc(p);
+  $("pmt").textContent=money(a.pmt)+" 元";
+  ["target","fv","gap","short"].forEach(k=>$(k).textContent=money(a[k]));
+  $("years").innerHTML="<tr><th>留學第幾年</th><th>外幣費用</th><th>預估匯率</th><th>台幣費用</th><th>折現到出發時</th></tr>"+a.years.map((y,k)=>`<tr><td>${k+1}</td><td>${money(y.cost)}</td><td>${y.rate.toFixed(4)}</td><td>${money(y.twd)}</td><td>${money(y.pv)}</td></tr>`).join("");
+  $("scen").innerHTML="<tr><th>匯率年變動</th><th>需準備金額</th><th>每月需存</th></tr>"+[-2,0,2].map(s=>{const b=calc({...p,d:p.d+s});return`<tr><td>${(p.d+s).toFixed(1)}%</td><td>${money(b.target)}</td><td>${money(b.pmt)}</td></tr>`}).join("");
+  const head=t=>`<tr><th>${t}</th><th>需準備金額</th><th>每月需存</th><th>照目前存法還差</th></tr>`;
+  const line=(t,b)=>`<tr><td>${t}</td><td>${money(b.target)}</td><td>${money(b.pmt)}</td><td>${money(b.short)}</td></tr>`;
+  $("prov").innerHTML=head("省份（年學費，加幣）")+PROV.map(([t,v])=>line(`${t}（${money(v)}）`,calc({...p,tuition:v}))).join("");
+  $("delay").innerHTML=head("幾年後出發")+[0,1,2,3].map(x=>line(`${p.n+x} 年`,calc({...p,n:p.n+x}))).join("");
+}
+$("form").addEventListener("input",render);render();
+</script>
+</body>
+</html>
